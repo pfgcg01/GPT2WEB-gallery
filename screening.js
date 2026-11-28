@@ -35,6 +35,7 @@
     zoomed = false;
   let regions = [],
     regionEditor,
+    mediaLoader,
     tags = [],
     notes = "",
     allTags = [...presets],
@@ -169,8 +170,13 @@
     dialog.id = "screening-dialog";
     dialog.setAttribute("aria-labelledby", "screening-title");
     dialog.innerHTML =
-      '<div class="screening-shell"><header class="screening-heading"><div><p class="eyebrow" id="screening-scope-label"></p><h2 id="screening-title">粗篩</h2></div><button type="button" class="screening-exit secondary" id="screening-exit">保存進度並關閉</button></header><div class="screening-progress"><span id="screening-position"></span><progress id="screening-bar" value="0" max="1"></progress><span id="screening-counts"></span></div><p id="screening-error" role="alert" hidden></p><div class="screening-content"><section class="screening-visual"><div class="screening-image-stage" id="screening-stage"><div class="screening-image-wrap" id="screening-image-wrap"><img id="screening-image" alt="" draggable="false"><svg id="screening-region-layer" xmlns="http://www.w3.org/2000/svg" tabindex="0" role="group" aria-label="圖片局部標註"></svg><span class="screening-swipe-label" id="screening-swipe-label" aria-hidden="true"></span></div><p id="screening-image-status" role="status"></p><div id="screening-finished" hidden><span class="screening-finished-mark" aria-hidden="true">✓</span><h3>這一批整理完成</h3><p>選擇的結果與進度已保存；略過的圖片可在新一批繼續整理。</p><button type="button" id="screening-next-stage" class="primary">接著細分保留的圖片</button></div></div><div class="screening-image-meta"><span id="screening-filename"></span><button type="button" class="secondary" id="screening-zoom" aria-pressed="false">放大看原圖</button><button type="button" class="secondary" id="screening-image-retry" hidden>重新載入圖片</button></div></section><aside class="screening-annotations" id="screening-annotations"><h3>這張圖片可以參考什麼？</h3><p>可選多項，也能新增自己的用途。</p><div id="screening-tags" class="screening-tags" role="group" aria-label="參考用途"></div><form id="screening-tag-form"><label for="screening-new-tag">新增用途</label><div class="screening-tag-entry"><input id="screening-new-tag" maxlength="40" autocomplete="off" placeholder="例如：項鍊紋理"><button type="submit" class="secondary">加入</button></div></form><section class="screening-region-tools"><h3>框選／圈選參考區域</h3><label for="screening-region-tag">標註用途</label><select id="screening-region-tag"></select><label for="screening-region-tool">操作工具</label><select id="screening-region-tool"><option value="browse">瀏覽圖片</option><option value="rect">矩形框選</option><option value="ellipse">橢圓圈選</option><option value="select">選取／移動／調整大小</option></select><p>先選用途和工具，再在圖片上拖曳。選取後可拖曳移動、拉四角調整範圍，或更改用途。</p><div id="screening-region-list"></div></section><label for="screening-notes">備註</label><textarea id="screening-notes" rows="4" maxlength="4000" placeholder="例如：喜歡左邊人物的手鍊細節"></textarea><p id="screening-draft-status" class="screening-detail" role="status"></p></aside></div><footer class="screening-footer"><div class="screening-decisions" id="screening-decisions"><button type="button" id="screening-dislike" class="screening-dislike"><span aria-hidden="true">×</span>不喜歡</button><button type="button" id="screening-skip" class="secondary">略過</button><button type="button" id="screening-like" class="screening-like"><span aria-hidden="true">♥</span>喜歡</button><button type="button" id="screening-save" class="primary" hidden>儲存並下一張</button></div><div class="screening-secondary-actions"><button type="button" id="screening-undo" class="secondary">復原上一張</button><button type="button" id="screening-retry" class="secondary" hidden>重試保存</button><span id="screening-save-status" role="status"></span></div><p class="screening-detail" id="screening-help">左滑封存，右滑保留；方向鍵也能操作。空白鍵略過，Z 復原。</p></footer></div>';
+      '<div class="screening-shell"><header class="screening-heading"><div><p class="eyebrow" id="screening-scope-label"></p><h2 id="screening-title">粗篩</h2></div><button type="button" class="screening-exit secondary" id="screening-exit">保存進度並關閉</button></header><div class="screening-progress"><span id="screening-position"></span><progress id="screening-bar" value="0" max="1"></progress><span id="screening-counts"></span></div><p id="screening-error" role="alert" hidden></p><div class="screening-content"><section class="screening-visual"><div class="screening-image-stage" id="screening-stage"><div class="screening-image-wrap" id="screening-image-wrap"><img id="screening-image" alt="" draggable="false"><svg id="screening-region-layer" xmlns="http://www.w3.org/2000/svg" tabindex="0" role="group" aria-label="圖片局部標註"></svg><span class="screening-swipe-label" id="screening-swipe-label" aria-hidden="true"></span></div><p id="screening-image-status" role="status"></p><div id="screening-finished" hidden><span class="screening-finished-mark" aria-hidden="true">✓</span><h3>這一批整理完成</h3><p>選擇的結果與進度已保存；略過的圖片可在新一批繼續整理。</p><button type="button" id="screening-next-stage" class="primary">接著細分保留的圖片</button></div></div><p id="screening-prefetch-status" class="screening-detail" role="status"></p><div class="screening-image-meta"><span id="screening-filename"></span><span id="screening-image-quality"></span><button type="button" class="secondary" id="screening-zoom" aria-pressed="false">放大看原圖</button><button type="button" class="secondary" id="screening-image-retry" hidden>重新載入圖片</button></div></section><aside class="screening-annotations" id="screening-annotations"><h3>這張圖片可以參考什麼？</h3><p>可選多項，也能新增自己的用途。</p><div id="screening-tags" class="screening-tags" role="group" aria-label="參考用途"></div><form id="screening-tag-form"><label for="screening-new-tag">新增用途</label><div class="screening-tag-entry"><input id="screening-new-tag" maxlength="40" autocomplete="off" placeholder="例如：項鍊紋理"><button type="submit" class="secondary">加入</button></div></form><section class="screening-region-tools"><h3>框選／圈選參考區域</h3><label for="screening-region-tag">標註用途</label><select id="screening-region-tag"></select><label for="screening-region-tool">操作工具</label><select id="screening-region-tool"><option value="browse">瀏覽圖片</option><option value="rect">矩形框選</option><option value="ellipse">橢圓圈選</option><option value="select">選取／移動／調整大小</option></select><p>先選用途和工具，再在圖片上拖曳。選取後可拖曳移動、拉四角調整範圍，或更改用途。</p><div id="screening-region-list"></div></section><label for="screening-notes">備註</label><textarea id="screening-notes" rows="4" maxlength="4000" placeholder="例如：喜歡左邊人物的手鍊細節"></textarea><p id="screening-draft-status" class="screening-detail" role="status"></p></aside></div><footer class="screening-footer"><div class="screening-decisions" id="screening-decisions"><button type="button" id="screening-dislike" class="screening-dislike"><span aria-hidden="true">×</span>不喜歡</button><button type="button" id="screening-skip" class="secondary">略過</button><button type="button" id="screening-like" class="screening-like"><span aria-hidden="true">♥</span>喜歡</button><button type="button" id="screening-save" class="primary" hidden>儲存並下一張</button></div><div class="screening-secondary-actions"><button type="button" id="screening-undo" class="secondary">復原上一張</button><button type="button" id="screening-retry" class="secondary" hidden>重試保存</button><span id="screening-save-status" role="status"></span></div><p class="screening-detail" id="screening-help">左滑封存，右滑保留；方向鍵也能操作。空白鍵略過，Z 復原。</p></footer></div>';
     document.body.append(dialog);
+    mediaLoader = GPT2WEBScreeningMedia.create({
+      resolve: (route, options) =>
+        globalThis.GPT2WEBGalleryTransport?.imageUrl(route, options) ||
+        Promise.resolve(route),
+    });
     regionEditor = GPT2WEBRegionEditor.create({
       image: $("screening-image"),
       wrap: $("screening-image-wrap"),
@@ -240,6 +246,7 @@
       zoomed = false;
       $("screening-image").removeAttribute("src");
       delete $("screening-image").dataset.media;
+      mediaLoader.stop();
       saveDraft();
       void ui()
         .refresh(true)
@@ -513,46 +520,99 @@
   function loadImage(force = false) {
     const item = state?.current;
     if (!item || !$("screening-dialog").open) return;
-    const quality = zoomed ? "original" : ui().getImageQuality();
-    const key = item.id + ":" + quality;
+    const quality = zoomed ? "original" : ui().getImageQuality(),
+      key = item.id + ":" + quality;
     if (!force && imageId === key) return;
     imageId = key;
     loaded = false;
-    const image = $("screening-image");
-    $("screening-stage").classList.toggle("is-zoomed", zoomed);
-    updateImageLabel();
-    $("screening-image-status").hidden = false;
-    $("screening-image-status").textContent = "正在載入圖片…";
-    $("screening-image-retry").hidden = true;
-    image.onload = () => {
-      if (imageId !== key) return;
-      loaded = true;
-      $("screening-image-status").hidden = true;
-      regionEditor?.sync();
-      renderButtons();
-    };
-    image.onerror = () => {
-      if (imageId !== key) return;
-      loaded = false;
-      $("screening-image-status").hidden = false;
-      $("screening-image-status").textContent =
-        "圖片暫時無法載入，請重試或略過。";
-      $("screening-image-retry").hidden = false;
-      renderButtons();
-    };
+    mediaLoader.setFocus(item, state.upcoming || [], quality);
+    const image = $("screening-image"),
+      status = $("screening-image-status");
+    image.onload = null;
+    image.onerror = null;
     image.removeAttribute("src");
     delete image.dataset.media;
     image.alt = item.sources?.[0]?.filename || "目前篩選圖片";
-    const route =
-      "/api/images/" +
-      item.id +
-      "/" +
-      (zoomed ? "original" : quality) +
-      "?screening=" +
-      Date.now();
-    const transport = globalThis.GPT2WEBGalleryTransport;
-    if (transport) transport.image(image, route);
-    else image.src = route;
+    $("screening-stage").classList.toggle("is-zoomed", zoomed);
+    updateImageLabel();
+    status.hidden = false;
+    status.textContent =
+      quality === "original" ? "正在準備原圖，先顯示預覽…" : "正在載入縮圖…";
+    $("screening-image-retry").hidden = true;
+    $("screening-prefetch-status").textContent = "";
+    let originalReady = false,
+      originalFailed = false;
+    const show = (entry, preview) => {
+      if (
+        imageId !== key ||
+        !$("screening-dialog").open ||
+        (preview && originalReady)
+      )
+        return;
+      if (!preview) originalReady = true;
+      image.dataset.quality = preview ? "preview" : quality;
+      $("screening-image-quality").textContent = preview
+        ? "縮圖預覽"
+        : quality === "original"
+          ? "原圖已載入"
+          : "縮圖已載入";
+      image.onerror = () => {
+        if (imageId !== key || preview) return;
+        loaded = false;
+        status.hidden = false;
+        status.textContent = "圖片未能顯示，請重試或略過。";
+        $("screening-image-retry").hidden = false;
+        renderButtons();
+      };
+      image.onload = () => {
+        if (imageId !== key) return;
+        loaded = !preview;
+        status.hidden = !preview;
+        if (preview)
+          status.textContent = originalFailed
+            ? "原圖未能確認載入，預覽仍可查看。請重試、略過，或到圖庫設定切換畫質。"
+            : "目前顯示縮圖，原圖載入中；清晰原圖確認後才開放取捨與標註。";
+        regionEditor?.sync();
+        renderButtons();
+        if (!preview)
+          void mediaLoader.warm(ui().getImageQuality(), {
+            enabled: ui().getImagePrefetch(),
+            onProgress(p) {
+              if (imageId !== key || !$("screening-dialog").open) return;
+              $("screening-prefetch-status").textContent = p.disabled
+                ? p.saveData
+                  ? "省流量模式：已暫停背景預載。"
+                  : "背景預載已關閉。"
+                : p.total
+                  ? `後續圖片已準備 ${p.ready}／${p.total} 張${p.skipped ? "；較大或未完成的檔案切換時再載入" : ""}`
+                  : "這批沒有後續圖片。";
+            },
+          });
+      };
+      image.src = entry.url;
+    };
+    const ready = mediaLoader.peek(item, quality);
+    if (ready) show(ready, false);
+    else {
+      if (quality === "original")
+        void mediaLoader
+          .get(item, "thumb")
+          .then((entry) => show(entry, true))
+          .catch(() => {});
+      void mediaLoader
+        .get(item, quality, { retry: force })
+        .then((entry) => show(entry, false))
+        .catch((e) => {
+          if (imageId !== key) return;
+          originalFailed = true;
+          loaded = false;
+          status.hidden = false;
+          status.textContent =
+            "原圖或縮圖未能確認載入，預覽仍可查看。請重試、略過，或到圖庫設定切換畫質。";
+          $("screening-image-retry").hidden = false;
+          renderButtons();
+        });
+    }
     renderButtons();
   }
   function updateImageLabel() {
@@ -637,7 +697,12 @@
         : state
           ? "進度已保存到網站。"
           : "";
-    loadImage();
+    if (item) loadImage();
+    else {
+      imageId = "";
+      loaded = false;
+      mediaLoader.stop();
+    }
     renderButtons();
   }
   async function decide(action) {

@@ -66,8 +66,12 @@
     if (localStorage.getItem("gpt2web_gallery_image_quality_v1") === "thumb")
       imageQuality = "thumb";
   } catch {}
-  const previewQuality = (image) =>
-    image.kind === "image" ? imageQuality : "thumb";
+  const previewQuality = () => "thumb";
+  let imagePrefetch = true;
+  try {
+    imagePrefetch =
+      localStorage.getItem("gpt2web_gallery_screening_prefetch_v1") !== "off";
+  } catch {}
   const setImage = (el, route) => {
     if (transport) transport.image(el, route);
     else el.src = route;
@@ -534,7 +538,6 @@
       list = images(),
       shown = list.slice(0, page * 60),
       signature = JSON.stringify([
-        imageQuality,
         shown.map((i) => [
           i.id,
           i.status,
@@ -558,7 +561,6 @@
       let cursor = $("grid").firstChild;
       for (const image of shown) {
         const key = JSON.stringify([
-          imageQuality,
           image.status,
           image.reviewVersion,
           image.categoryId,
@@ -1431,6 +1433,17 @@
     render();
     dispatchEvent(new CustomEvent("gpt2web-image-quality"));
   };
+  $("image-prefetch").checked = imagePrefetch;
+  $("image-prefetch").onchange = () => {
+    imagePrefetch = $("image-prefetch").checked;
+    try {
+      localStorage.setItem(
+        "gpt2web_gallery_screening_prefetch_v1",
+        imagePrefetch ? "on" : "off",
+      );
+    } catch {}
+    dispatchEvent(new CustomEvent("gpt2web-image-quality"));
+  };
   $("rotate-link").onclick = () => {
     if (confirm("更換後，舊連結及其他裝置的存取會失效。現在更換並保存新連結？"))
       void copyLink(true);
@@ -1487,6 +1500,7 @@
     getSelection: () => [...selected],
     getQuery: () => Object.fromEntries(query()),
     getImageQuality: () => imageQuality,
+    getImagePrefetch: () => imagePrefetch,
   };
   void boot();
 })();

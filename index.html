@@ -8,8 +8,8 @@
     <title>圖片收藏室 · GPT2WEB</title>
     <link rel="icon" href="./icon.svg" />
     <link rel="stylesheet" href="./gallery.css?v=6661617643fe" />
-    <script src="./pages-config.js?v=cf0c94b3d620" defer></script><script src="./pages-transport.js?v=3c486cd84d4e" defer></script><script src="./gallery.js?v=8ca0ee02dcd2" defer></script>
-  <script src="./cloud-git-pack.js?v=31a9fbe79da1" defer></script><script src="./cloud-github-direct.js?v=5e81a9361a9f" defer></script><script src="./cloud-categories.js?v=43665a57bd78" defer></script><script src="./cloud-prompts.js?v=eee819f5b5f2" defer></script><script src="./cloud-gallery.js?v=a01864f58a04" defer></script><script src="./cloud-upload-transfer.js?v=e07f3fcf9904" defer></script><script src="./cloud-upload-metadata.js?v=7378a5fc6187" defer></script><script src="./cloud-upload.js?v=120f04cfd0b1" defer></script><script src="./screening-regions.js?v=f8bc7b92b959" defer></script><script src="./screening.js?v=cf83feb7bd5e" defer></script><link rel="stylesheet" href="./screening.css?v=0777bc8ef385" /><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' https://dzpptirhewfbmefsxnft.supabase.co https://raw.githubusercontent.com blob:; connect-src https://dzpptirhewfbmefsxnft.supabase.co https://gpt2web-upload.chatgpt-local-web.workers.dev https://raw.githubusercontent.com; media-src https://dzpptirhewfbmefsxnft.supabase.co https://raw.githubusercontent.com blob:; base-uri 'none'; form-action 'none'; object-src 'none'"></head>
+    <script src="./pages-config.js?v=cf0c94b3d620" defer></script><script src="./pages-transport.js?v=3844fc454c26" defer></script><script src="./gallery.js?v=d7df215710b2" defer></script>
+  <script src="./cloud-git-pack.js?v=31a9fbe79da1" defer></script><script src="./cloud-github-direct.js?v=5e81a9361a9f" defer></script><script src="./cloud-categories.js?v=43665a57bd78" defer></script><script src="./cloud-prompts.js?v=eee819f5b5f2" defer></script><script src="./cloud-gallery.js?v=a01864f58a04" defer></script><script src="./cloud-upload-transfer.js?v=e07f3fcf9904" defer></script><script src="./cloud-upload-metadata.js?v=7378a5fc6187" defer></script><script src="./cloud-upload.js?v=120f04cfd0b1" defer></script><script src="./screening-media.js?v=91a01ef67bd7" defer></script><script src="./screening-regions.js?v=f8bc7b92b959" defer></script><script src="./screening.js?v=43aa4714795e" defer></script><link rel="stylesheet" href="./screening.css?v=ca037e68c064" /><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' https://dzpptirhewfbmefsxnft.supabase.co https://raw.githubusercontent.com blob:; connect-src https://dzpptirhewfbmefsxnft.supabase.co https://gpt2web-upload.chatgpt-local-web.workers.dev https://raw.githubusercontent.com; media-src https://dzpptirhewfbmefsxnft.supabase.co https://raw.githubusercontent.com blob:; base-uri 'none'; form-action 'none'; object-src 'none'"></head>
   <body class="cloud-gallery">
     <svg
       class="icon-definitions"
@@ -370,13 +370,23 @@
       </header>
       <section>
         <h3>圖片顯示</h3>
-        <label for="image-quality">圖片預覽與篩選畫質</label>
+        <label for="image-quality">粗篩／細篩畫質</label>
         <select id="image-quality">
           <option value="original">原圖（預設）</option>
           <option value="thumb">縮圖（載入較快、省流量）</option>
         </select>
         <p>
-          圖片預覽、粗篩與細篩沿用此選擇，保存在目前瀏覽器。原圖較清楚，也需要較多載入時間、流量與記憶體；影片等媒體仍顯示封面。放大檢視始終可查看原圖。
+          一般圖庫卡片固定使用縮圖；此設定只套用於粗篩／細篩，保存在目前瀏覽器。原圖模式會先顯示預覽，再載入原圖，清晰圖片確認後才開放取捨與標註。
+        </p>
+        <label
+          ><input
+            type="checkbox"
+            id="image-prefetch"
+            checked
+          />篩選時預載後續圖片</label
+        >
+        <p>
+          看目前圖片時，依序準備後續最多兩張；有檔案大小與記憶體上限，不會下載整批。省流量模式會暫停背景預載；原圖較大時仍需等待首次載入。
         </p>
       </section>
       <section>

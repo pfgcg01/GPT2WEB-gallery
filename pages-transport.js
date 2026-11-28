@@ -49,13 +49,20 @@
       remember(null);
     return response;
   }
-  async function mediaUrl(route) {
-    const cached = media.get(route);
+  async function mediaUrl(route, { refresh = false, signal } = {}) {
+    const key =
+      /^\/api\/images\/[a-f0-9]{64}\/(?:thumb|original)(?:\?(?:screening|retry)=\d+)?$/u.test(
+        route,
+      )
+        ? route.split("?")[0]
+        : route;
+    if (refresh) media.delete(key);
+    const cached = media.get(key);
     if (cached && cached.until > Date.now()) return cached.promise;
     const promise = (async () => {
-      const response = await request(route, {
+      const response = await request(key, {
           cache: "no-store",
-          signal: AbortSignal.timeout(25000),
+          signal: signal || AbortSignal.timeout(25000),
         }),
         result = await response.json();
       if (!response.ok) throw Error(result.error || "圖片暫時無法載入。");
@@ -79,11 +86,12 @@
         throw Error("圖片來源不正確。");
       return u.href;
     })();
-    media.set(route, { until: Date.now() + 90000, promise });
+    media.set(key, { until: Date.now() + 90000, promise });
+    if (media.size > 512) media.delete(media.keys().next().value);
     try {
       return await promise;
     } catch (error) {
-      media.delete(route);
+      if (media.get(key)?.promise === promise) media.delete(key);
       throw error;
     }
   }
@@ -202,6 +210,7 @@
   globalThis.GPT2WEBGalleryTransport = Object.freeze({
     fetch: request,
     image,
+    imageUrl: mediaUrl,
     download,
     backup,
     viewerUrl: viewer.href,
