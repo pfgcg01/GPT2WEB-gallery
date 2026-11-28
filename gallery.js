@@ -394,6 +394,7 @@
       details.prepend(label);
     }
     article.append(details, actions(image, true));
+    globalThis.GPT2WEBScreeningUI?.decorate(article, image);
     return article;
   }
   function renderSelection() {
@@ -428,6 +429,9 @@
     globalThis.GPT2WEBCategoryUI?.render(catalog, {
       selected: [...selected],
       viewerId,
+      busy: busy || !!pendingOperation,
+    });
+    globalThis.GPT2WEBScreeningUI?.render(catalog, {
       busy: busy || !!pendingOperation,
     });
     for (const status of ["pending", "favorite", "archived"])
@@ -523,6 +527,7 @@
           i.categoryId,
           i.categoryVersion,
           i.categorySource,
+          i.reference,
           i.sources,
         ]),
         categoryNames,
@@ -543,6 +548,7 @@
           image.categoryId,
           image.categoryVersion,
           image.categorySource,
+          image.reference,
           image.sources,
           categoryNames,
         ]);
@@ -626,6 +632,8 @@
       "device",
       "workspace",
       "media",
+      "referenceTag",
+      "referenceState",
     ])
       if ($(id)?.value) p.set(id, $(id).value);
     globalThis.GPT2WEBCategoryUI?.query(p);
@@ -639,6 +647,8 @@
     "batch",
     "round",
     "device",
+    "referenceTag",
+    "referenceState",
   ];
   function activeFilters() {
     const result = [];
@@ -653,6 +663,8 @@
         batch: "批次",
         round: "輪次",
         device: "裝置",
+        referenceTag: "參考用途",
+        referenceState: "細分進度",
       };
       result.push({
         id,
@@ -709,7 +721,14 @@
       }),
     );
     const advanced = applied.filter((f) =>
-      ["batch", "round", "device", "categorySource"].includes(f.id),
+      [
+        "batch",
+        "round",
+        "device",
+        "categorySource",
+        "referenceState",
+        "referenceTag",
+      ].includes(f.id),
     ).length;
     $("advanced-filter-count").textContent = advanced
       ? ` · 已套用 ${advanced} 項`
@@ -1440,6 +1459,7 @@
     filterChanged,
     getCatalog: () => catalog,
     getSelection: () => [...selected],
+    getQuery: () => Object.fromEntries(query()),
   };
   void boot();
 })();
