@@ -3,6 +3,7 @@
     labels = {
       pending: "待篩選",
       favorite: "已收藏",
+      featured: "精選",
       archived: "已封存",
       all: "全部作品",
     };
@@ -452,8 +453,9 @@
     globalThis.GPT2WEBScreeningUI?.render(catalog, {
       busy: busy || !!pendingOperation,
     });
-    for (const status of ["pending", "favorite", "archived"])
-      $("count-" + status).textContent = catalog.counts[status];
+    for (const status of ["pending", "favorite", "featured", "archived"])
+      $("count-" + status).textContent = catalog.counts[status] || 0;
+    $("featured-view").hidden = !catalog.cloud;
     $("count-all").textContent = catalog.total;
     for (const button of $("views").querySelectorAll("button")) {
       if (button.dataset.view === view)
@@ -464,6 +466,7 @@
     $("view-description").textContent = {
       pending: "挑選喜歡的作品，或把暫時不需要的先封存。",
       favorite: "值得留下的作品，集中比較與匯出。",
+      featured: "收藏中經過細篩、特別值得留下的作品。",
       archived: "暫時收好的作品，可以隨時查看與還原。",
       all: "從圖片、影片到音訊，依主題與來源瀏覽所有作品。",
     }[view];
@@ -619,7 +622,7 @@
     $("load-more").textContent =
       `載入更多 · 還有 ${catalog.paged ? catalog.filteredCount - list.length : list.length - shown.length} 件`;
     $("export-favorites").disabled = catalog.paged
-      ? view !== "favorite" || !catalog.images.length
+      ? !["favorite", "featured"].includes(view) || !catalog.images.length
       : !catalog.images.some((i) => i.status === "favorite" && baseFilter(i));
     if (catalog.paged)
       $("export-favorites").title =
@@ -639,7 +642,7 @@
   function query() {
     const p = new URLSearchParams({
       paged: "1",
-      status: view,
+      status: view === "featured" ? "favorite" : view,
       sort: $("sort").value,
     });
     for (const id of [
@@ -654,6 +657,7 @@
       "referenceState",
     ])
       if ($(id)?.value) p.set(id, $(id).value);
+    if (view === "featured") p.set("referenceFeatured", "1");
     globalThis.GPT2WEBCategoryUI?.query(p);
     return p;
   }

@@ -8,8 +8,8 @@
     <title>圖片收藏室 · GPT2WEB</title>
     <link rel="icon" href="./icon.svg" />
     <link rel="stylesheet" href="./gallery.css?v=6661617643fe" />
-    <script src="./pages-config.js?v=cf0c94b3d620" defer></script><script src="./pages-transport.js?v=3844fc454c26" defer></script><script src="./gallery.js?v=d7df215710b2" defer></script>
-  <script src="./cloud-git-pack.js?v=31a9fbe79da1" defer></script><script src="./cloud-github-direct.js?v=5e81a9361a9f" defer></script><script src="./cloud-categories.js?v=43665a57bd78" defer></script><script src="./cloud-prompts.js?v=eee819f5b5f2" defer></script><script src="./cloud-gallery.js?v=a01864f58a04" defer></script><script src="./cloud-upload-transfer.js?v=e07f3fcf9904" defer></script><script src="./cloud-upload-metadata.js?v=7378a5fc6187" defer></script><script src="./cloud-upload.js?v=120f04cfd0b1" defer></script><script src="./screening-media.js?v=91a01ef67bd7" defer></script><script src="./screening-regions.js?v=f8bc7b92b959" defer></script><script src="./screening.js?v=43aa4714795e" defer></script><link rel="stylesheet" href="./screening.css?v=ca037e68c064" /><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' https://dzpptirhewfbmefsxnft.supabase.co https://raw.githubusercontent.com blob:; connect-src https://dzpptirhewfbmefsxnft.supabase.co https://gpt2web-upload.chatgpt-local-web.workers.dev https://raw.githubusercontent.com; media-src https://dzpptirhewfbmefsxnft.supabase.co https://raw.githubusercontent.com blob:; base-uri 'none'; form-action 'none'; object-src 'none'"></head>
+    <script src="./pages-config.js?v=cf0c94b3d620" defer></script><script src="./pages-transport.js?v=3844fc454c26" defer></script><script src="./gallery.js?v=3878d630e2d0" defer></script>
+  <script src="./cloud-git-pack.js?v=31a9fbe79da1" defer></script><script src="./cloud-github-direct.js?v=5e81a9361a9f" defer></script><script src="./cloud-categories.js?v=43665a57bd78" defer></script><script src="./cloud-prompts.js?v=eee819f5b5f2" defer></script><script src="./cloud-gallery.js?v=a01864f58a04" defer></script><script src="./cloud-upload-transfer.js?v=e07f3fcf9904" defer></script><script src="./cloud-upload-metadata.js?v=7378a5fc6187" defer></script><script src="./cloud-upload.js?v=120f04cfd0b1" defer></script><script src="./screening-media.js?v=91a01ef67bd7" defer></script><script src="./screening-regions.js?v=f8bc7b92b959" defer></script><script src="./screening.js?v=f91c52b0e490" defer></script><link rel="stylesheet" href="./screening.css?v=f7e9a3d107ef" /><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' https://dzpptirhewfbmefsxnft.supabase.co https://raw.githubusercontent.com blob:; connect-src https://dzpptirhewfbmefsxnft.supabase.co https://gpt2web-upload.chatgpt-local-web.workers.dev https://raw.githubusercontent.com; media-src https://dzpptirhewfbmefsxnft.supabase.co https://raw.githubusercontent.com blob:; base-uri 'none'; form-action 'none'; object-src 'none'"></head>
   <body class="cloud-gallery">
     <svg
       class="icon-definitions"
@@ -125,6 +125,10 @@
             <button data-view="favorite">
               <svg class="icon" aria-hidden="true"><use href="#ic-heart" /></svg
               ><span>已收藏</span><b id="count-favorite">0</b>
+            </button>
+            <button data-view="featured" id="featured-view" hidden>
+              <span aria-hidden="true">★</span><span>精選</span
+              ><b id="count-featured">0</b>
             </button>
             <button data-view="archived">
               <svg class="icon" aria-hidden="true">
@@ -370,13 +374,13 @@
       </header>
       <section>
         <h3>圖片顯示</h3>
-        <label for="image-quality">粗篩／細篩畫質</label>
+        <label for="image-quality">初篩／細篩畫質</label>
         <select id="image-quality">
           <option value="original">原圖（預設）</option>
           <option value="thumb">縮圖（載入較快、省流量）</option>
         </select>
         <p>
-          一般圖庫卡片固定使用縮圖；此設定只套用於粗篩／細篩，保存在目前瀏覽器。原圖模式會先顯示預覽，再載入原圖，清晰圖片確認後才開放取捨與標註。
+          一般圖庫卡片固定使用縮圖；此設定只套用於初篩／細篩，保存在目前瀏覽器。原圖模式會先顯示預覽，再載入原圖，清晰圖片確認後才開放取捨與標註。
         </p>
         <label
           ><input

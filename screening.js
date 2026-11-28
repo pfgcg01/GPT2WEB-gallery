@@ -24,8 +24,7 @@
     initialized = false,
     recoveryChecked = false,
     locked = false,
-    setupMode,
-    setupEpoch = 0;
+    setupMode;
   let state = null,
     pending = null,
     sending = false,
@@ -36,6 +35,8 @@
   let regions = [],
     regionEditor,
     mediaLoader,
+    featured = false,
+    editing = false,
     tags = [],
     notes = "",
     allTags = [...presets],
@@ -63,49 +64,6 @@
     $("screening-error").textContent = error?.message || String(error || "");
     $("screening-error").hidden = !error;
   }
-  const modeName = (mode) => (mode === "coarse" ? "粗篩" : "細分");
-  function currentScope() {
-    const query = { ...ui().getQuery() };
-    for (const field of [
-      "paged",
-      "status",
-      "sort",
-      "cursor",
-      "revision",
-      "instance",
-    ])
-      delete query[field];
-    if (!["image", "gif"].includes(query.media)) query.media = "";
-    return query;
-  }
-  function scopeText(query) {
-    const parts = [];
-    if (query.category) {
-      const c = catalog.categories?.find((c) => c.id === query.category);
-      parts.push(
-        query.category === "uncategorized" ? "未分類" : c?.name || "指定主題",
-      );
-    }
-    if (query.source) parts.push(query.source);
-    if (query.workspace) parts.push(query.workspace);
-    if (query.batch)
-      parts.push(
-        catalog.batches?.find((b) => b.id === query.batch)?.label || "指定批次",
-      );
-    if (query.search) parts.push("搜尋：" + query.search);
-    if (query.device)
-      parts.push(
-        catalog.devices?.find((d) => d.id === query.device)?.label ||
-          "指定裝置",
-      );
-    if (query.round) parts.push("第 " + query.round + " 輪");
-    if (query.media)
-      parts.push(query.media === "gif" ? "GIF 動圖" : "靜態圖片");
-    if (query.referenceState)
-      parts.push(query.referenceState === "done" ? "已細分" : "待細分");
-    if (query.referenceTag) parts.push(query.referenceTag);
-    return parts.length ? parts.join(" · ") : "全部主題與來源";
-  }
   function updateTags(next) {
     allTags = [...new Set([...presets, ...next, ...tags])];
     const filter = $("referenceTag");
@@ -123,8 +81,8 @@
     initialized = true;
     const start = el("div", undefined, "screening-launchers");
     for (const [mode, label] of [
-      ["coarse", "粗篩"],
-      ["fine", "細分"],
+      ["coarse", "初篩"],
+      ["fine", "細篩"],
     ]) {
       const b = el(
         "button",
@@ -141,11 +99,11 @@
     for (const [id, label, options] of [
       [
         "referenceState",
-        "細分進度",
+        "細篩狀態",
         [
-          ["", "所有細分進度"],
-          ["todo", "已保留 · 待細分"],
-          ["done", "已保留 · 已細分"],
+          ["", "所有細篩狀態"],
+          ["todo", "已保留 · 待細篩"],
+          ["done", "已保留 · 已細篩"],
         ],
       ],
       ["referenceTag", "參考用途", [["", "所有參考用途"]]],
@@ -160,17 +118,11 @@
       labelNode.append(select);
       filters.append(labelNode);
     }
-    const setup = el("dialog", undefined, "screening-setup");
-    setup.id = "screening-setup";
-    setup.setAttribute("aria-labelledby", "screening-setup-title");
-    setup.innerHTML =
-      '<header class="screening-heading"><div><p class="eyebrow">整理圖片</p><h2 id="screening-setup-title"></h2></div><button type="button" id="screening-setup-close" class="secondary">關閉</button></header><p id="screening-setup-description"></p><p id="screening-scope" class="screening-scope"></p><label class="screening-check" id="screening-only-todo-label"><input type="checkbox" id="screening-only-todo" checked>只整理尚未完成細分的圖片</label><button type="button" id="screening-create" class="primary">依目前範圍開始</button><p id="screening-setup-error" role="status"></p><section class="screening-resume"><h3>接續已保存的進度</h3><div id="screening-session-list"></div></section>';
-    document.body.append(setup);
     const dialog = el("dialog", undefined, "screening-dialog");
     dialog.id = "screening-dialog";
     dialog.setAttribute("aria-labelledby", "screening-title");
     dialog.innerHTML =
-      '<div class="screening-shell"><header class="screening-heading"><div><p class="eyebrow" id="screening-scope-label"></p><h2 id="screening-title">粗篩</h2></div><button type="button" class="screening-exit secondary" id="screening-exit">保存進度並關閉</button></header><div class="screening-progress"><span id="screening-position"></span><progress id="screening-bar" value="0" max="1"></progress><span id="screening-counts"></span></div><p id="screening-error" role="alert" hidden></p><div class="screening-content"><section class="screening-visual"><div class="screening-image-stage" id="screening-stage"><div class="screening-image-wrap" id="screening-image-wrap"><img id="screening-image" alt="" draggable="false"><svg id="screening-region-layer" xmlns="http://www.w3.org/2000/svg" tabindex="0" role="group" aria-label="圖片局部標註"></svg><span class="screening-swipe-label" id="screening-swipe-label" aria-hidden="true"></span></div><p id="screening-image-status" role="status"></p><div id="screening-finished" hidden><span class="screening-finished-mark" aria-hidden="true">✓</span><h3>這一批整理完成</h3><p>選擇的結果與進度已保存；略過的圖片可在新一批繼續整理。</p><button type="button" id="screening-next-stage" class="primary">接著細分保留的圖片</button></div></div><p id="screening-prefetch-status" class="screening-detail" role="status"></p><div class="screening-image-meta"><span id="screening-filename"></span><span id="screening-image-quality"></span><button type="button" class="secondary" id="screening-zoom" aria-pressed="false">放大看原圖</button><button type="button" class="secondary" id="screening-image-retry" hidden>重新載入圖片</button></div></section><aside class="screening-annotations" id="screening-annotations"><h3>這張圖片可以參考什麼？</h3><p>可選多項，也能新增自己的用途。</p><div id="screening-tags" class="screening-tags" role="group" aria-label="參考用途"></div><form id="screening-tag-form"><label for="screening-new-tag">新增用途</label><div class="screening-tag-entry"><input id="screening-new-tag" maxlength="40" autocomplete="off" placeholder="例如：項鍊紋理"><button type="submit" class="secondary">加入</button></div></form><section class="screening-region-tools"><h3>框選／圈選參考區域</h3><label for="screening-region-tag">標註用途</label><select id="screening-region-tag"></select><label for="screening-region-tool">操作工具</label><select id="screening-region-tool"><option value="browse">瀏覽圖片</option><option value="rect">矩形框選</option><option value="ellipse">橢圓圈選</option><option value="select">選取／移動／調整大小</option></select><p>先選用途和工具，再在圖片上拖曳。選取後可拖曳移動、拉四角調整範圍，或更改用途。</p><div id="screening-region-list"></div></section><label for="screening-notes">備註</label><textarea id="screening-notes" rows="4" maxlength="4000" placeholder="例如：喜歡左邊人物的手鍊細節"></textarea><p id="screening-draft-status" class="screening-detail" role="status"></p></aside></div><footer class="screening-footer"><div class="screening-decisions" id="screening-decisions"><button type="button" id="screening-dislike" class="screening-dislike"><span aria-hidden="true">×</span>不喜歡</button><button type="button" id="screening-skip" class="secondary">略過</button><button type="button" id="screening-like" class="screening-like"><span aria-hidden="true">♥</span>喜歡</button><button type="button" id="screening-save" class="primary" hidden>儲存並下一張</button></div><div class="screening-secondary-actions"><button type="button" id="screening-undo" class="secondary">復原上一張</button><button type="button" id="screening-retry" class="secondary" hidden>重試保存</button><span id="screening-save-status" role="status"></span></div><p class="screening-detail" id="screening-help">左滑封存，右滑保留；方向鍵也能操作。空白鍵略過，Z 復原。</p></footer></div>';
+      '<div class="screening-shell"><header class="screening-heading"><div><p class="eyebrow" id="screening-scope-label"></p><h2 id="screening-title">粗篩</h2></div><button type="button" class="screening-exit secondary" id="screening-exit">關閉</button></header><div class="screening-progress"><span id="screening-position"></span><span id="screening-counts"></span></div><p id="screening-error" role="alert" hidden></p><div class="screening-content"><section class="screening-visual"><div class="screening-image-stage" id="screening-stage"><div class="screening-image-wrap" id="screening-image-wrap"><img id="screening-image" alt="" draggable="false"><svg id="screening-region-layer" xmlns="http://www.w3.org/2000/svg" tabindex="0" role="group" aria-label="圖片局部標註"></svg><span class="screening-swipe-label" id="screening-swipe-label" aria-hidden="true"></span></div><p id="screening-image-status" role="status"></p><div id="screening-finished" hidden><span class="screening-finished-mark" aria-hidden="true">✓</span><h3>目前待整理圖片已處理完</h3><p>已儲存的取捨與標註會保留；新分類或新收藏的圖片會自動加入待處理。</p><button type="button" id="screening-next-stage" class="primary">前往細篩收藏圖片</button></div></div><p id="screening-prefetch-status" class="screening-detail" role="status"></p><div class="screening-image-meta"><span id="screening-filename"></span><span id="screening-image-quality"></span><button type="button" class="secondary" id="screening-zoom" aria-pressed="false">放大看原圖</button><button type="button" class="secondary" id="screening-image-retry" hidden>重新載入圖片</button></div></section><aside class="screening-annotations" id="screening-annotations"><h3>這張圖片可以參考什麼？</h3><p>可選多項，也能新增自己的用途。</p><div id="screening-tags" class="screening-tags" role="group" aria-label="參考用途"></div><form id="screening-tag-form"><label for="screening-new-tag">新增用途</label><div class="screening-tag-entry"><input id="screening-new-tag" maxlength="40" autocomplete="off" placeholder="例如：項鍊紋理"><button type="submit" class="secondary">加入</button></div></form><section class="screening-region-tools"><h3>框選／圈選參考區域</h3><label for="screening-region-tag">標註用途</label><select id="screening-region-tag"></select><label for="screening-region-tool">操作工具</label><select id="screening-region-tool"><option value="browse">瀏覽圖片</option><option value="rect">矩形框選</option><option value="ellipse">橢圓圈選</option><option value="select">選取／移動／調整大小</option></select><p>先選用途和工具，再在圖片上拖曳。選取後可拖曳移動、拉四角調整範圍，或更改用途。</p><div id="screening-region-list"></div></section><label for="screening-notes">備註</label><textarea id="screening-notes" rows="4" maxlength="4000" placeholder="例如：喜歡左邊人物的手鍊細節"></textarea><label class="screening-featured"><input type="checkbox" id="screening-featured">★ 加入精選</label><p class="screening-detail">精選是收藏之上的獨立標記，可不填標籤或框選。隨「儲存並下一張」一起保存。</p><p id="screening-draft-status" class="screening-detail" role="status"></p></aside></div><footer class="screening-footer"><div class="screening-decisions" id="screening-decisions"><button type="button" id="screening-dislike" class="screening-dislike"><span aria-hidden="true">×</span>不喜歡</button><button type="button" id="screening-skip" class="secondary">略過</button><button type="button" id="screening-like" class="screening-like"><span aria-hidden="true">♥</span>喜歡</button><button type="button" id="screening-save" class="primary" hidden>儲存並下一張</button></div><div class="screening-secondary-actions"><button type="button" id="screening-undo" class="secondary">復原上一張</button><button type="button" id="screening-retry" class="secondary" hidden>重試保存</button><span id="screening-save-status" role="status"></span></div><p class="screening-detail" id="screening-help">左滑封存，右滑保留；方向鍵也能操作。空白鍵略過，Z 復原。</p></footer></div>';
     document.body.append(dialog);
     mediaLoader = GPT2WEBScreeningMedia.create({
       resolve: (route, options) =>
@@ -202,8 +154,6 @@
     window.addEventListener("gpt2web-image-quality", () => {
       if ($("screening-dialog").open) loadImage(true);
     });
-    $("screening-setup-close").onclick = () => setup.close();
-    $("screening-create").onclick = () => void createSession();
     $("screening-exit").onclick = () => dialog.close();
     $("screening-retry").onclick = () => void sendPending();
     $("screening-dislike").onclick = () => void decide("dislike");
@@ -222,6 +172,10 @@
     $("screening-next-stage").onclick = () => {
       dialog.close();
       void openSetup("fine");
+    };
+    $("screening-featured").onchange = () => {
+      featured = $("screening-featured").checked;
+      saveDraft();
     };
     $("screening-notes").oninput = () => {
       notes = $("screening-notes").value;
@@ -334,76 +288,48 @@
   }
   async function openSetup(mode) {
     if (locked) return;
-    const saved = readStore("pending");
+    editing = false;
+    setupMode = mode;
+    const saved = pending || readStore("pending");
     if (saved?.requestId) {
       pending = saved;
-      setupMode = mode;
       await openPending();
       return;
     }
-    const epoch = ++setupEpoch;
-    setupMode = mode;
-    $("screening-setup-title").textContent = "開始" + modeName(mode);
-    $("screening-setup-description").textContent =
-      mode === "coarse"
-        ? "從尚未篩選的圖片開始。右滑保留，左滑封存，拿不定主意可以略過。"
-        : "整理已保留的圖片，記下人臉、場景、服飾等參考用途。";
-    $("screening-scope").textContent = "範圍：" + scopeText(currentScope());
-    $("screening-only-todo-label").hidden = mode !== "fine";
-    $("screening-only-todo").checked = true;
-    $("screening-setup-error").textContent = "";
-    $("screening-session-list").textContent = "正在讀取進度…";
-    $("screening-create").disabled = false;
-    if (!$("screening-setup").open) $("screening-setup").showModal();
-    try {
-      const value = await ui().api("/api/screening/sessions?mode=" + mode);
-      if (epoch !== setupEpoch) return;
-      updateTags((value.tags || []).map((t) => t.name));
-      $("screening-session-list").replaceChildren();
-      for (const session of value.sessions || []) {
-        const b = el("button", undefined, "screening-session secondary");
-        b.type = "button";
-        b.append(
-          el(
-            "strong",
-            `${session.cursor}/${session.total} 張 · ${session.cursor === session.total ? "已完成" : modeName(mode) + "進度"}`,
-          ),
-          el("span", scopeText(session.query)),
-          el("small", new Date(session.updated_at).toLocaleString()),
-        );
-        b.onclick = () => void openSession(session.id);
-        $("screening-session-list").append(b);
-      }
-      if (!value.sessions?.length)
-        $("screening-session-list").textContent = "目前沒有保存的進度。";
-    } catch (e) {
-      if (epoch === setupEpoch)
-        $("screening-session-list").textContent = e.message;
-    }
+    if (sending) return;
+    pending = {
+      requestId: crypto.randomUUID(),
+      id: crypto.randomUUID(),
+      operation: "open",
+      flow: true,
+      mode,
+    };
+    writeStore("pending", pending);
+    openDialog();
+    state = null;
+    setError(null);
+    render();
+    await sendPending();
   }
   async function createSession(ids) {
     if (sending || locked) return;
-    const unresolved = pending || readStore("pending");
-    if (unresolved?.requestId) {
-      pending = unresolved;
+    const saved = pending || readStore("pending");
+    if (saved?.requestId) {
+      pending = saved;
       await openPending();
       return;
     }
-    const query = currentScope();
-    if (setupMode === "fine" && !ids)
-      query.referenceState = $("screening-only-todo").checked ? "todo" : "";
-    const payload = {
+    editing = true;
+    setupMode = "fine";
+    pending = {
       requestId: crypto.randomUUID(),
       id: crypto.randomUUID(),
       operation: "create",
-      mode: setupMode,
-      query,
-      ...(ids ? { ids } : {}),
+      mode: "fine",
+      query: {},
+      ids,
     };
-    $("screening-create").disabled = true;
-    pending = payload;
     writeStore("pending", pending);
-    $("screening-setup").close();
     openDialog();
     state = null;
     setError(null);
@@ -414,38 +340,14 @@
     if (!$("screening-dialog").open) $("screening-dialog").showModal();
   }
   async function openPending() {
-    $("screening-setup").close();
     openDialog();
     state = null;
     setError(null);
     render();
     await sendPending();
   }
-  async function openSession(id) {
-    if (sending) return;
-    $("screening-setup").close();
-    openDialog();
-    state = null;
-    imageId = "";
-    loaded = false;
-    setError(null);
-    render();
-    const epoch = ++openEpoch;
-    try {
-      const result = await ui().api("/api/screening/" + id);
-      if (epoch !== openEpoch) return;
-      accept(result);
-    } catch (e) {
-      if (epoch === openEpoch) {
-        setError(e);
-        $("screening-save-status").textContent =
-          "未能讀取進度，關閉後可重新開啟。";
-      }
-    }
-  }
   function accept(value) {
     state = value;
-    writeStore("last-" + state.mode, state.id);
     backoff = 1500;
     imageId = "";
     loaded = false;
@@ -459,14 +361,17 @@
     draftVersion = reference.version;
     tags = [...reference.tags];
     regions = reference.regions || [];
+    featured = reference.featured === true;
     notes = reference.notes;
     if (draft && draft.version === draftVersion) {
       tags = draft.tags;
       notes = draft.notes;
       regions = draft.regions || regions;
+      if (typeof draft.featured === "boolean") featured = draft.featured;
     }
     updateTags(allTags);
     $("screening-notes").value = notes;
+    $("screening-featured").checked = featured;
     $("screening-region-tool").value = "browse";
     regionEditor?.set(regions);
     renderTags();
@@ -478,6 +383,7 @@
       tags,
       notes,
       regions,
+      featured,
       version: draftVersion,
     });
     $("screening-draft-status").textContent =
@@ -585,7 +491,7 @@
                   : "背景預載已關閉。"
                 : p.total
                   ? `後續圖片已準備 ${p.ready}／${p.total} 張${p.skipped ? "；較大或未完成的檔案切換時再載入" : ""}`
-                  : "這批沒有後續圖片。";
+                  : "目前沒有後續圖片。";
             },
           });
       };
@@ -636,8 +542,7 @@
     );
     $("screening-like").disabled = $("screening-dislike").disabled =
       working || !loaded || !item?.eligible;
-    $("screening-save").disabled =
-      working || !loaded || !item?.eligible || !tags.length;
+    $("screening-save").disabled = working || !loaded || !item?.eligible;
     $("screening-skip").disabled = working || !state || finished;
     $("screening-undo").disabled = working || !state?.canUndo;
     $("screening-zoom").disabled = working || !item;
@@ -652,21 +557,36 @@
       fine = mode === "fine",
       finished = !!state && state.cursor >= state.total,
       item = state?.current;
-    $("screening-title").textContent = fine ? "細分參考用途" : "粗篩圖片";
+    $("screening-title").textContent = fine ? "細篩收藏圖片" : "初篩已分類圖片";
     $("screening-dialog").dataset.mode = mode;
-    $("screening-scope-label").textContent = state
-      ? scopeText(state.query)
-      : "正在準備整理範圍";
+    $("screening-scope-label").textContent = editing
+      ? "單張收藏圖片"
+      : "全圖庫：主題分類 → 初篩 → 收藏／封存 → 細篩 → 精選";
+    const stats = state?.stats || {},
+      remaining = fine ? stats.fineTodo : stats.coarseTodo;
     $("screening-position").textContent = state
-      ? `已處理 ${state.cursor}／${state.total} 張`
-      : "正在讀取進度…";
-    $("screening-bar").max = state?.total || 1;
-    $("screening-bar").value = state?.cursor || 0;
-    const c = state?.counts || {};
-    $("screening-counts").textContent = fine
-      ? `已細分 ${c.saved || 0} · 略過 ${c.skipped || 0}`
-      : `保留 ${c.liked || 0} · 封存 ${c.archived || 0} · 略過 ${c.skipped || 0}`;
+      ? state.flow
+        ? `待${fine ? "細篩" : "初篩"} ${remaining || 0} 張`
+        : finished
+          ? "這張已儲存"
+          : "單張細篩"
+      : "正在讀取待整理圖片…";
+    $("screening-counts").textContent = state?.flow
+      ? `收藏 ${stats.favorite || 0} · 封存 ${stats.archived || 0} · 精選 ${stats.featured || 0}`
+      : "";
     $("screening-finished").hidden = !finished;
+    if (finished) {
+      $("screening-finished").querySelector("h3").textContent = remaining
+        ? "其餘圖片暫時略過"
+        : "目前待整理圖片已處理完";
+      $("screening-finished").querySelector("p").textContent = remaining
+        ? "略過的圖片仍保持原狀，重新開啟即可再處理。"
+        : "已儲存的取捨、標註與精選會保留；新分類或新收藏的圖片會自動加入待處理。";
+      if (state?.flow && !fine && stats.uncategorized > 0) {
+        $("screening-finished").querySelector("p").textContent +=
+          ` 另有 ${stats.uncategorized} 張尚未分類，可先回圖庫完成主題分類。`;
+      }
+    }
     $("screening-image-wrap").hidden = finished || !item;
     $("screening-annotations").hidden = !fine || finished || !item;
     $("screening-like").hidden = $("screening-dislike").hidden =
@@ -677,8 +597,8 @@
     $("screening-next-stage").hidden = fine;
     $("screening-filename").textContent = item?.sources?.[0]?.filename || "";
     $("screening-help").textContent = fine
-      ? "選擇用途，可框選／圈選後儲存。空白鍵略過，Z 復原。"
-      : "左滑封存，右滑保留；方向鍵也能操作。空白鍵略過，Z 復原。";
+      ? "標籤、框選與精選可獨立選擇，儲存後看下一張。空白鍵略過，Z 復原。"
+      : "左滑封存，右滑收藏；僅處理已分類圖片。空白鍵略過，Z 復原。";
     if (item && !item.eligible)
       setError(Error("這張圖片的狀態已變更。請確認後略過；不會覆蓋其他操作。"));
     if (state?.unavailable) {
@@ -695,13 +615,16 @@
       : pending
         ? "變更尚未確認，會自動重試。"
         : state
-          ? "進度已保存到網站。"
+          ? fine
+            ? "細篩變更請按「儲存並下一張」保存。"
+            : "取捨已自動保存。"
           : "";
     if (item) loadImage();
     else {
       imageId = "";
       loaded = false;
       mediaLoader.stop();
+      $("screening-prefetch-status").textContent = "";
     }
     renderButtons();
   }
@@ -709,17 +632,20 @@
     if (!state || pending || sending || state.cursor >= state.total) return;
     const item = state.current;
     if (action !== "skip" && (!loaded || !item?.eligible)) return;
-    if (action === "save" && !tags.length) return;
     const payload = {
       requestId: crypto.randomUUID(),
       id: state.id,
       operation: "act",
+      flow: state.flow === true,
+      mode: state.mode,
       expectedVersion: state.version,
       hash: item?.id || state.unavailableHash,
       action,
       expectedReviewVersion: item?.reviewVersion,
       expectedReferenceVersion: item?.reference?.version,
-      ...(action === "save" ? { tags: [...tags], notes, regions } : {}),
+      ...(action === "save"
+        ? { tags: [...tags], notes, regions, featured }
+        : {}),
     };
     saveDraft();
     pending = payload;
@@ -735,6 +661,8 @@
       requestId: crypto.randomUUID(),
       id: state.id,
       operation: "undo",
+      flow: state.flow === true,
+      mode: state.mode,
       expectedVersion: state.version,
     };
     writeStore("pending", pending);
@@ -749,6 +677,7 @@
     renderButtons();
     $("screening-save-status").textContent = "正在保存…";
     const operation = pending;
+    let reopenMode;
     try {
       const result = await ui().api("/api/screening", operation);
       if (pending?.requestId !== operation.requestId) return;
@@ -757,7 +686,8 @@
       pending = null;
       writeStore("pending", null);
       setError(null);
-      accept(result);
+      if (!result.flow && !editing) reopenMode = result.mode;
+      else accept(result);
     } catch (e) {
       if (e.network || e.status >= 500) {
         setError(e);
@@ -767,7 +697,7 @@
         pending = null;
         writeStore("pending", null);
         setError(e);
-        if (operation.operation !== "create") {
+        if (!["create", "open"].includes(operation.operation)) {
           try {
             const fresh = await ui().api("/api/screening/" + operation.id);
             accept(fresh);
@@ -779,6 +709,7 @@
       sending = false;
       render();
       renderTags();
+      if (reopenMode) void openSetup(reopenMode);
     }
   }
   globalThis.GPT2WEBScreeningUI = {
@@ -806,10 +737,12 @@
       note.append(
         el(
           "span",
-          image.reference?.completed ? "已細分" : "待細分",
+          image.reference?.completed ? "已細篩" : "待細篩",
           "reference-state",
         ),
       );
+      if (image.reference?.featured)
+        note.append(el("span", "★ 精選", "reference-featured"));
       for (const tag of tags.slice(0, 3))
         note.append(el("span", tag, "reference-chip"));
       body.append(note);

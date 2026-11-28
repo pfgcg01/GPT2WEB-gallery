@@ -2,15 +2,6 @@
   display: flex;
   gap: 0.5rem;
 }
-.screening-setup {
-  width: min(600px, calc(100% - 24px));
-  max-height: 90dvh;
-  padding: 1.5rem;
-  border: 1px solid var(--line, #dce5df);
-  border-radius: 20px;
-  color: var(--ink, #203a31);
-  background: var(--panel, #fff);
-}
 .screening-heading {
   display: flex;
   justify-content: space-between;
@@ -26,50 +17,6 @@
   font-size: 0.85rem;
   letter-spacing: 0.03em;
 }
-.screening-setup p {
-  line-height: 1.7;
-}
-.screening-scope {
-  padding: 0.8rem 1rem;
-  border-radius: 12px;
-  background: var(--soft, #edf3ef);
-  overflow-wrap: anywhere;
-}
-.screening-check {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  margin: 1rem 0;
-}
-.screening-check input {
-  width: 18px;
-  height: 18px;
-}
-.screening-resume {
-  border-top: 1px solid var(--line, #dce5df);
-  margin-top: 1.5rem;
-  padding-top: 0.75rem;
-}
-#screening-session-list {
-  display: grid;
-  gap: 0.5rem;
-}
-.screening-session {
-  display: grid;
-  text-align: left;
-  gap: 0.3rem;
-  padding: 0.75rem;
-  white-space: normal;
-}
-.screening-session span {
-  font-weight: 400;
-  overflow-wrap: anywhere;
-}
-.screening-session small {
-  font-size: 0.85rem;
-  font-weight: 400;
-  opacity: 0.75;
-}
 .screening-dialog {
   width: 100%;
   height: 100dvh;
@@ -82,8 +29,7 @@
   background: var(--paper, #f2f5f3);
   color: var(--ink, #203a31);
 }
-.screening-dialog::backdrop,
-.screening-setup::backdrop {
+.screening-dialog::backdrop {
   background: #101f26a8;
   backdrop-filter: blur(5px);
 }
@@ -392,6 +338,29 @@
   width: 100%;
   resize: vertical;
 }
+.screening-annotations .screening-featured {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  padding: 0.8rem;
+  border: 1px solid #bba668;
+  border-radius: 10px;
+  background: #fff8dc;
+  color: #655014;
+  font-weight: 700;
+}
+.screening-featured input {
+  width: 20px;
+  height: 20px;
+  accent-color: #9c7519;
+}
+.reference-featured {
+  background: #fff3bd;
+  color: #655014;
+  border-radius: 16px;
+  padding: 0.2rem 0.55rem;
+  font-weight: 700;
+}
 .screening-detail {
   font-size: 0.85rem;
   color: var(--muted, #64756d);
@@ -495,12 +464,10 @@
   padding: 0.35rem 0.6rem;
   margin-top: 0.5rem;
 }
-.screening-dialog [hidden],
-.screening-setup [hidden] {
+.screening-dialog [hidden] {
   display: none !important;
 }
-.screening-dialog button:focus-visible,
-.screening-setup button:focus-visible {
+.screening-dialog button:focus-visible {
   outline: 3px solid #62a28d;
   outline-offset: 3px;
 }
@@ -561,9 +528,6 @@
   }
   .screening-launchers button {
     padding: 0.5rem 0.7rem;
-  }
-  .screening-setup {
-    padding: 1.1rem;
   }
 }
 @media (prefers-reduced-motion: reduce) {
