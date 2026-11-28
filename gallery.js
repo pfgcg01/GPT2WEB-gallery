@@ -61,6 +61,13 @@
       : Math.round(n / 1024) + " KB";
   const asset = (id) => catalog?.images.find((image) => image.id === id);
   const transport = globalThis.GPT2WEBGalleryTransport;
+  let imageQuality = "original";
+  try {
+    if (localStorage.getItem("gpt2web_gallery_image_quality_v1") === "thumb")
+      imageQuality = "thumb";
+  } catch {}
+  const previewQuality = (image) =>
+    image.kind === "image" ? imageQuality : "thumb";
   const setImage = (el, route) => {
     if (transport) transport.image(el, route);
     else el.src = route;
@@ -288,14 +295,18 @@
     const imageEl = node("img");
     const noThumb = image.kind === "audio" || image.kind === "model3d";
     if (!noThumb) {
-      setImage(imageEl, `/api/images/${image.id}/thumb`);
       imageEl.alt = source.filename;
       imageEl.loading = "lazy";
       imageEl.decoding = "async";
       imageEl.width = 640;
       imageEl.height = 640;
+      setImage(imageEl, `/api/images/${image.id}/${previewQuality(image)}`);
     }
-    const loading = node("span", "thumb-loading", "載入縮圖…");
+    const loading = node(
+      "span",
+      "thumb-loading",
+      previewQuality(image) === "original" ? "載入原圖…" : "載入縮圖…",
+    );
     let retries = 0;
     imageEl.onload = () => {
       loading.remove();
@@ -304,12 +315,15 @@
     imageEl.onerror = () => {
       loading.remove();
       if (!media.querySelector(".missing-thumb"))
-        media.append(node("span", "missing-thumb", "縮圖暫時無法載入"));
+        media.append(node("span", "missing-thumb", "圖片暫時無法載入"));
       if (retries < 3) {
         const delay = [1500, 4000, 10000][retries++];
         setTimeout(() => {
           if (imageEl.isConnected && !$("app").hidden)
-            setImage(imageEl, `/api/images/${image.id}/thumb?retry=${retries}`);
+            setImage(
+              imageEl,
+              `/api/images/${image.id}/${previewQuality(image)}?retry=${retries}`,
+            );
         }, delay);
       }
     };
@@ -520,6 +534,7 @@
       list = images(),
       shown = list.slice(0, page * 60),
       signature = JSON.stringify([
+        imageQuality,
         shown.map((i) => [
           i.id,
           i.status,
@@ -543,6 +558,7 @@
       let cursor = $("grid").firstChild;
       for (const image of shown) {
         const key = JSON.stringify([
+          imageQuality,
           image.status,
           image.reviewVersion,
           image.categoryId,
@@ -1405,6 +1421,16 @@
   $("copy-link").onclick = () => copyLink();
   $("settings-copy").onclick = () => copyLink();
   $("open-settings").onclick = () => $("settings").showModal();
+  $("image-quality").value = imageQuality;
+  $("image-quality").onchange = () => {
+    imageQuality = $("image-quality").value === "thumb" ? "thumb" : "original";
+    try {
+      localStorage.setItem("gpt2web_gallery_image_quality_v1", imageQuality);
+    } catch {}
+    lastGrid = "";
+    render();
+    dispatchEvent(new CustomEvent("gpt2web-image-quality"));
+  };
   $("rotate-link").onclick = () => {
     if (confirm("更換後，舊連結及其他裝置的存取會失效。現在更換並保存新連結？"))
       void copyLink(true);
@@ -1460,6 +1486,7 @@
     getCatalog: () => catalog,
     getSelection: () => [...selected],
     getQuery: () => Object.fromEntries(query()),
+    getImageQuality: () => imageQuality,
   };
   void boot();
 })();

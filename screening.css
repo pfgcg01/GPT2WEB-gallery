@@ -273,6 +273,7 @@
 }
 .screening-tag {
   border: 1px solid var(--line, #cbd9d0);
+  border-left: 5px solid var(--region-color, #267b5d);
   background: transparent;
   border-radius: 50px;
   padding: 0.45rem 0.85rem;
@@ -285,6 +286,80 @@
   background: #e0f2e7;
   color: #14503d;
   box-shadow: inset 0 0 0 1px #267b5d;
+  border-left-color: var(--region-color, #267b5d);
+}
+#screening-region-layer {
+  position: absolute;
+  z-index: 1;
+  overflow: visible;
+  pointer-events: none;
+  touch-action: none;
+}
+#screening-region-layer[data-tool="rect"],
+#screening-region-layer[data-tool="ellipse"] {
+  cursor: crosshair;
+}
+#screening-region-layer[data-tool="select"] .screening-region-shape {
+  cursor: move;
+}
+.screening-region-handle {
+  cursor: nwse-resize;
+}
+.screening-region-handle[data-corner="ne"],
+.screening-region-handle[data-corner="sw"] {
+  cursor: nesw-resize;
+}
+.screening-region-tools {
+  border-top: 1px solid var(--line, #cbd9d0);
+  margin-top: 1rem;
+  padding-top: 1rem;
+}
+.screening-region-tools select {
+  width: 100%;
+  min-height: 40px;
+  border: 1px solid var(--line, #cbd9d0);
+  border-radius: 8px;
+  padding: 0.5rem;
+  font: inherit;
+  color: inherit;
+  background: var(--paper, #fff);
+}
+#screening-region-list {
+  max-height: 220px;
+  overflow: auto;
+  margin-top: 0.7rem;
+}
+.screening-region-row {
+  display: flex;
+  gap: 0.4rem;
+  margin: 0.4rem 0;
+}
+.screening-region-row button {
+  padding: 0.4rem 0.6rem;
+  font-size: 0.85rem;
+  min-height: 40px;
+}
+.screening-region-select {
+  flex: 1;
+  min-width: 0;
+  white-space: normal;
+  text-align: left;
+  border-left: 5px solid var(--region-color) !important;
+}
+.screening-region-select[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 1px var(--region-color);
+}
+#image-quality {
+  display: block;
+  min-height: 44px;
+  width: 100%;
+  padding: 0.6rem;
+  margin: 0.5rem 0;
+  font: inherit;
+  color: inherit;
+  background: var(--paper, #fff);
+  border: 1px solid var(--line, #cbd9d0);
+  border-radius: 8px;
 }
 .screening-annotations label {
   display: block;

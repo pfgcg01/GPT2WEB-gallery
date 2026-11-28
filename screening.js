@@ -33,7 +33,9 @@
     imageId = "",
     loaded = false,
     zoomed = false;
-  let tags = [],
+  let regions = [],
+    regionEditor,
+    tags = [],
     notes = "",
     allTags = [...presets],
     draftVersion = 0,
@@ -167,8 +169,33 @@
     dialog.id = "screening-dialog";
     dialog.setAttribute("aria-labelledby", "screening-title");
     dialog.innerHTML =
-      '<div class="screening-shell"><header class="screening-heading"><div><p class="eyebrow" id="screening-scope-label"></p><h2 id="screening-title">粗篩</h2></div><button type="button" class="screening-exit secondary" id="screening-exit">保存進度並關閉</button></header><div class="screening-progress"><span id="screening-position"></span><progress id="screening-bar" value="0" max="1"></progress><span id="screening-counts"></span></div><p id="screening-error" role="alert" hidden></p><div class="screening-content"><section class="screening-visual"><div class="screening-image-stage" id="screening-stage"><div class="screening-image-wrap" id="screening-image-wrap"><img id="screening-image" alt="" draggable="false"><span class="screening-swipe-label" id="screening-swipe-label" aria-hidden="true"></span></div><p id="screening-image-status" role="status"></p><div id="screening-finished" hidden><span class="screening-finished-mark" aria-hidden="true">✓</span><h3>這一批整理完成</h3><p>選擇的結果與進度已保存；略過的圖片可在新一批繼續整理。</p><button type="button" id="screening-next-stage" class="primary">接著細分保留的圖片</button></div></div><div class="screening-image-meta"><span id="screening-filename"></span><button type="button" class="secondary" id="screening-zoom" aria-pressed="false">放大看原圖</button><button type="button" class="secondary" id="screening-image-retry" hidden>重新載入圖片</button></div></section><aside class="screening-annotations" id="screening-annotations"><h3>這張圖片可以參考什麼？</h3><p>可選多項，也能新增自己的用途。</p><div id="screening-tags" class="screening-tags" role="group" aria-label="參考用途"></div><form id="screening-tag-form"><label for="screening-new-tag">新增用途</label><div class="screening-tag-entry"><input id="screening-new-tag" maxlength="40" autocomplete="off" placeholder="例如：項鍊紋理"><button type="submit" class="secondary">加入</button></div></form><label for="screening-notes">備註</label><textarea id="screening-notes" rows="4" maxlength="4000" placeholder="例如：喜歡左邊人物的手鍊細節"></textarea><p id="screening-draft-status" class="screening-detail" role="status"></p></aside></div><footer class="screening-footer"><div class="screening-decisions" id="screening-decisions"><button type="button" id="screening-dislike" class="screening-dislike"><span aria-hidden="true">×</span>不喜歡</button><button type="button" id="screening-skip" class="secondary">略過</button><button type="button" id="screening-like" class="screening-like"><span aria-hidden="true">♥</span>喜歡</button><button type="button" id="screening-save" class="primary" hidden>儲存並下一張</button></div><div class="screening-secondary-actions"><button type="button" id="screening-undo" class="secondary">復原上一張</button><button type="button" id="screening-retry" class="secondary" hidden>重試保存</button><span id="screening-save-status" role="status"></span></div><p class="screening-detail" id="screening-help">左滑封存，右滑保留；方向鍵也能操作。空白鍵略過，Z 復原。</p></footer></div>';
+      '<div class="screening-shell"><header class="screening-heading"><div><p class="eyebrow" id="screening-scope-label"></p><h2 id="screening-title">粗篩</h2></div><button type="button" class="screening-exit secondary" id="screening-exit">保存進度並關閉</button></header><div class="screening-progress"><span id="screening-position"></span><progress id="screening-bar" value="0" max="1"></progress><span id="screening-counts"></span></div><p id="screening-error" role="alert" hidden></p><div class="screening-content"><section class="screening-visual"><div class="screening-image-stage" id="screening-stage"><div class="screening-image-wrap" id="screening-image-wrap"><img id="screening-image" alt="" draggable="false"><svg id="screening-region-layer" xmlns="http://www.w3.org/2000/svg" tabindex="0" role="group" aria-label="圖片局部標註"></svg><span class="screening-swipe-label" id="screening-swipe-label" aria-hidden="true"></span></div><p id="screening-image-status" role="status"></p><div id="screening-finished" hidden><span class="screening-finished-mark" aria-hidden="true">✓</span><h3>這一批整理完成</h3><p>選擇的結果與進度已保存；略過的圖片可在新一批繼續整理。</p><button type="button" id="screening-next-stage" class="primary">接著細分保留的圖片</button></div></div><div class="screening-image-meta"><span id="screening-filename"></span><button type="button" class="secondary" id="screening-zoom" aria-pressed="false">放大看原圖</button><button type="button" class="secondary" id="screening-image-retry" hidden>重新載入圖片</button></div></section><aside class="screening-annotations" id="screening-annotations"><h3>這張圖片可以參考什麼？</h3><p>可選多項，也能新增自己的用途。</p><div id="screening-tags" class="screening-tags" role="group" aria-label="參考用途"></div><form id="screening-tag-form"><label for="screening-new-tag">新增用途</label><div class="screening-tag-entry"><input id="screening-new-tag" maxlength="40" autocomplete="off" placeholder="例如：項鍊紋理"><button type="submit" class="secondary">加入</button></div></form><section class="screening-region-tools"><h3>框選／圈選參考區域</h3><label for="screening-region-tag">標註用途</label><select id="screening-region-tag"></select><label for="screening-region-tool">操作工具</label><select id="screening-region-tool"><option value="browse">瀏覽圖片</option><option value="rect">矩形框選</option><option value="ellipse">橢圓圈選</option><option value="select">選取／移動／調整大小</option></select><p>先選用途和工具，再在圖片上拖曳。選取後可拖曳移動、拉四角調整範圍，或更改用途。</p><div id="screening-region-list"></div></section><label for="screening-notes">備註</label><textarea id="screening-notes" rows="4" maxlength="4000" placeholder="例如：喜歡左邊人物的手鍊細節"></textarea><p id="screening-draft-status" class="screening-detail" role="status"></p></aside></div><footer class="screening-footer"><div class="screening-decisions" id="screening-decisions"><button type="button" id="screening-dislike" class="screening-dislike"><span aria-hidden="true">×</span>不喜歡</button><button type="button" id="screening-skip" class="secondary">略過</button><button type="button" id="screening-like" class="screening-like"><span aria-hidden="true">♥</span>喜歡</button><button type="button" id="screening-save" class="primary" hidden>儲存並下一張</button></div><div class="screening-secondary-actions"><button type="button" id="screening-undo" class="secondary">復原上一張</button><button type="button" id="screening-retry" class="secondary" hidden>重試保存</button><span id="screening-save-status" role="status"></span></div><p class="screening-detail" id="screening-help">左滑封存，右滑保留；方向鍵也能操作。空白鍵略過，Z 復原。</p></footer></div>';
     document.body.append(dialog);
+    regionEditor = GPT2WEBRegionEditor.create({
+      image: $("screening-image"),
+      wrap: $("screening-image-wrap"),
+      layer: $("screening-region-layer"),
+      list: $("screening-region-list"),
+      tool: $("screening-region-tool"),
+      category: $("screening-region-tag"),
+      onError: setError,
+      onChange(value) {
+        const nextTags = [...new Set([...tags, ...value.map((r) => r.tag)])];
+        if (nextTags.length > 24) {
+          setError(Error("每張最多 24 種用途，請先移除其他用途。"));
+          regionEditor.set(regions);
+          return;
+        }
+        regions = value;
+        tags = nextTags;
+        updateTags(allTags);
+        renderTags();
+        saveDraft();
+      },
+    });
+    window.addEventListener("gpt2web-image-quality", () => {
+      if ($("screening-dialog").open) loadImage(true);
+    });
     $("screening-setup-close").onclick = () => setup.close();
     $("screening-create").onclick = () => void createSession();
     $("screening-exit").onclick = () => dialog.close();
@@ -181,7 +208,10 @@
     $("screening-image-retry").onclick = () => loadImage(true);
     $("screening-zoom").onclick = () => {
       zoomed = !zoomed;
-      loadImage(true);
+      loadImage();
+      $("screening-stage").classList.toggle("is-zoomed", zoomed);
+      updateImageLabel();
+      requestAnimationFrame(() => regionEditor?.sync());
     };
     $("screening-next-stage").onclick = () => {
       dialog.close();
@@ -421,13 +451,17 @@
       };
     draftVersion = reference.version;
     tags = [...reference.tags];
+    regions = reference.regions || [];
     notes = reference.notes;
     if (draft && draft.version === draftVersion) {
       tags = draft.tags;
       notes = draft.notes;
+      regions = draft.regions || regions;
     }
     updateTags(allTags);
     $("screening-notes").value = notes;
+    $("screening-region-tool").value = "browse";
+    regionEditor?.set(regions);
     renderTags();
     render();
   }
@@ -436,6 +470,7 @@
     writeStore("draft-" + state.current.id, {
       tags,
       notes,
+      regions,
       version: draftVersion,
     });
     $("screening-draft-status").textContent =
@@ -445,14 +480,26 @@
   function renderTags() {
     const group = $("screening-tags");
     group.replaceChildren();
-    for (const name of [...new Set([...allTags, ...tags])]) {
+    const choices = [...new Set([...allTags, ...tags])],
+      select = $("screening-region-tag"),
+      chosen = select.value;
+    select.replaceChildren(...choices.map((t) => new Option(t, t)));
+    select.value = choices.includes(chosen) ? chosen : tags[0] || choices[0];
+    for (const name of choices) {
       const b = el("button", name, "screening-tag");
       b.type = "button";
+      b.style.setProperty("--region-color", GPT2WEBRegionEditor.color(name));
       b.setAttribute("aria-pressed", String(tags.includes(name)));
       b.disabled = sending || !!pending;
       b.onclick = () => {
-        if (tags.includes(name)) tags = tags.filter((v) => v !== name);
-        else {
+        if (tags.includes(name)) {
+          if (regions.some((r) => r.tag === name)) {
+            if (!confirm("移除此用途會一併移除其框選／圈選標註，是否繼續？"))
+              return;
+            regionEditor.removeTag(name);
+          }
+          tags = tags.filter((v) => v !== name);
+        } else {
           if (tags.length >= 24)
             return setError(Error("一次最多選擇 24 個用途。"));
           tags.push(name);
@@ -466,14 +513,14 @@
   function loadImage(force = false) {
     const item = state?.current;
     if (!item || !$("screening-dialog").open) return;
-    const key = item.id + ":" + zoomed;
+    const quality = zoomed ? "original" : ui().getImageQuality();
+    const key = item.id + ":" + quality;
     if (!force && imageId === key) return;
     imageId = key;
     loaded = false;
     const image = $("screening-image");
     $("screening-stage").classList.toggle("is-zoomed", zoomed);
-    $("screening-zoom").setAttribute("aria-pressed", String(zoomed));
-    $("screening-zoom").textContent = zoomed ? "縮回圖片" : "放大看原圖";
+    updateImageLabel();
     $("screening-image-status").hidden = false;
     $("screening-image-status").textContent = "正在載入圖片…";
     $("screening-image-retry").hidden = true;
@@ -481,6 +528,7 @@
       if (imageId !== key) return;
       loaded = true;
       $("screening-image-status").hidden = true;
+      regionEditor?.sync();
       renderButtons();
     };
     image.onerror = () => {
@@ -499,7 +547,7 @@
       "/api/images/" +
       item.id +
       "/" +
-      (zoomed ? "original" : "thumb") +
+      (zoomed ? "original" : quality) +
       "?screening=" +
       Date.now();
     const transport = globalThis.GPT2WEBGalleryTransport;
@@ -507,10 +555,25 @@
     else image.src = route;
     renderButtons();
   }
+  function updateImageLabel() {
+    $("screening-zoom").setAttribute("aria-pressed", String(zoomed));
+    $("screening-zoom").textContent = zoomed
+      ? "縮回適合畫面"
+      : ui().getImageQuality() === "original"
+        ? "1:1 檢視原圖"
+        : "放大看原圖";
+  }
   function renderButtons() {
     const finished = state && state.cursor >= state.total,
       item = state?.current,
       working = sending || !!pending;
+    regionEditor?.enabled(
+      state?.mode === "fine" && loaded && !!item?.eligible && !working,
+    );
+    $("screening-region-layer").toggleAttribute(
+      "hidden",
+      state?.mode !== "fine" || !loaded,
+    );
     $("screening-like").disabled = $("screening-dislike").disabled =
       working || !loaded || !item?.eligible;
     $("screening-save").disabled =
@@ -520,7 +583,7 @@
     $("screening-zoom").disabled = working || !item;
     $("screening-retry").hidden = !pending || sending;
     for (const input of $("screening-annotations").querySelectorAll(
-      "input,textarea,button",
+      "input,textarea,button,select",
     ))
       input.disabled = working;
   }
@@ -554,7 +617,7 @@
     $("screening-next-stage").hidden = fine;
     $("screening-filename").textContent = item?.sources?.[0]?.filename || "";
     $("screening-help").textContent = fine
-      ? "選擇至少一種用途後儲存。空白鍵略過，Z 復原。"
+      ? "選擇用途，可框選／圈選後儲存。空白鍵略過，Z 復原。"
       : "左滑封存，右滑保留；方向鍵也能操作。空白鍵略過，Z 復原。";
     if (item && !item.eligible)
       setError(Error("這張圖片的狀態已變更。請確認後略過；不會覆蓋其他操作。"));
@@ -591,7 +654,7 @@
       action,
       expectedReviewVersion: item?.reviewVersion,
       expectedReferenceVersion: item?.reference?.version,
-      ...(action === "save" ? { tags: [...tags], notes } : {}),
+      ...(action === "save" ? { tags: [...tags], notes, regions } : {}),
     };
     saveDraft();
     pending = payload;
