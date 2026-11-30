@@ -69,9 +69,15 @@
   } catch {}
   const previewQuality = () => "thumb";
   let imagePrefetch = true;
+  let imagePrefetchCount = 10;
   try {
     imagePrefetch =
       localStorage.getItem("gpt2web_gallery_screening_prefetch_v1") !== "off";
+    const savedCount = localStorage.getItem(
+      "gpt2web_gallery_screening_prefetch_count_v1",
+    );
+    if (savedCount !== null && /^\d+$/u.test(savedCount))
+      imagePrefetchCount = Math.max(0, Math.min(20, Number(savedCount)));
   } catch {}
   const setImage = (el, route) => {
     if (transport) transport.image(el, route);
@@ -1438,8 +1444,27 @@
     dispatchEvent(new CustomEvent("gpt2web-image-quality"));
   };
   $("image-prefetch").checked = imagePrefetch;
+  $("image-prefetch-count").value = imagePrefetchCount;
+  $("image-prefetch-count").disabled = !imagePrefetch;
+  $("image-prefetch-count").onchange = () => {
+    const input = $("image-prefetch-count");
+    if (!input.checkValidity() || !Number.isInteger(Number(input.value))) {
+      input.reportValidity();
+      input.value = imagePrefetchCount;
+      return;
+    }
+    imagePrefetchCount = Number(input.value);
+    try {
+      localStorage.setItem(
+        "gpt2web_gallery_screening_prefetch_count_v1",
+        String(imagePrefetchCount),
+      );
+    } catch {}
+    dispatchEvent(new CustomEvent("gpt2web-image-quality"));
+  };
   $("image-prefetch").onchange = () => {
     imagePrefetch = $("image-prefetch").checked;
+    $("image-prefetch-count").disabled = !imagePrefetch;
     try {
       localStorage.setItem(
         "gpt2web_gallery_screening_prefetch_v1",
@@ -1505,6 +1530,7 @@
     getQuery: () => Object.fromEntries(query()),
     getImageQuality: () => imageQuality,
     getImagePrefetch: () => imagePrefetch,
+    getImagePrefetchCount: () => imagePrefetchCount,
   };
   void boot();
 })();

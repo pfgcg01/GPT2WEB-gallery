@@ -1,7 +1,8 @@
 /* A small, disposable cache of exact image bytes for the active screening view. */
 (() => {
-  const MAX_BYTES = 24 * 1024 * 1024,
-    MAX_PIXELS = 24_000_000,
+  const MAX_AHEAD = 20,
+    MAX_BYTES = 64 * 1024 * 1024,
+    MAX_PIXELS = 48_000_000,
     MAX_AHEAD_BYTES = 8 * 1024 * 1024,
     MAX_AHEAD_PIXELS = 8_000_000;
   const stopped = () =>
@@ -27,22 +28,35 @@
         { bytes: 0, pixels: 0 },
       );
     }
-    function trim(extraBytes = 0, extraPixels = 0) {
-      for (const e of [...cache.values()].sort((a, b) => a.used - b.used)) {
+    function trim(extraBytes = 0, extraPixels = 0, protectAhead = false) {
+      const ahead = new Map(upcoming.map((item, index) => [item.id, index]));
+      const ordered = [...cache.values()].sort((a, b) => {
+        const ai = ahead.get(a.id),
+          bi = ahead.get(b.id);
+        if (ai !== undefined && bi !== undefined) return bi - ai;
+        if (ai !== undefined) return 1;
+        if (bi !== undefined) return -1;
+        return a.used - b.used;
+      });
+      for (const e of ordered) {
         const t = totals();
         if (
-          cache.size <= 6 &&
+          cache.size <= MAX_AHEAD + 4 &&
           t.bytes + extraBytes <= MAX_BYTES &&
           t.pixels + extraPixels <= MAX_PIXELS
         )
           break;
-        if (e.id !== focus?.id) dispose(e);
+        if (e.id !== focus?.id && (!protectAhead || !ahead.has(e.id)))
+          dispose(e);
       }
     }
-    function setFocus(item, next = [], quality = "original") {
+    function setFocus(item, next = [], quality = "original", count = 10) {
       epoch++;
       focus = item;
-      upcoming = next.slice(0, 2);
+      const limit = Number.isInteger(count)
+        ? Math.max(0, Math.min(MAX_AHEAD, count))
+        : 10;
+      upcoming = next.slice(0, limit);
       const keep = new Set([item?.id, ...upcoming.map((x) => x.id)]);
       for (const e of cache.values())
         if (
@@ -102,6 +116,8 @@
         if (!response.ok) throw Error("圖片來源暫時無法讀取。");
         const blob = await response.blob();
         if (signal.aborted) throw stopped();
+        if (prefetch && blob.size > MAX_AHEAD_BYTES)
+          throw Error("圖片超出背景預載上限。");
         e.bytes = blob.size;
         e.url = URL.createObjectURL(blob);
         e.probe = new Image();
@@ -117,6 +133,13 @@
         ]);
         if (signal.aborted || cache.get(k) !== e) throw stopped();
         e.pixels = e.probe.naturalWidth * e.probe.naturalHeight;
+        if (
+          prefetch &&
+          (e.pixels > MAX_AHEAD_PIXELS ||
+            totals().bytes > MAX_BYTES ||
+            totals().pixels > MAX_PIXELS)
+        )
+          throw Error("圖片超出背景預載記憶體上限。");
         e.ready = true;
         trim();
         return e;
@@ -133,7 +156,7 @@
       { enabled = true, onProgress = () => {} } = {},
     ) {
       const ticket = ++epoch,
-        targets = upcoming.slice(0, 2);
+        targets = [...upcoming];
       if (
         !enabled ||
         navigator.connection?.saveData ||
@@ -168,6 +191,7 @@
           trim(
             quality === "original" ? bytes : 0,
             quality === "original" ? pixels : 0,
+            true,
           );
           const t = totals();
           if (

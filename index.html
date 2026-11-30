@@ -8,8 +8,8 @@
     <title>圖片收藏室 · GPT2WEB</title>
     <link rel="icon" href="./icon.svg" />
     <link rel="stylesheet" href="./gallery.css?v=6661617643fe" />
-    <script src="./pages-config.js?v=cf0c94b3d620" defer></script><script src="./pages-transport.js?v=3844fc454c26" defer></script><script src="./gallery.js?v=3878d630e2d0" defer></script>
-  <script src="./cloud-git-pack.js?v=31a9fbe79da1" defer></script><script src="./cloud-github-direct.js?v=5e81a9361a9f" defer></script><script src="./cloud-categories.js?v=43665a57bd78" defer></script><script src="./cloud-prompts.js?v=eee819f5b5f2" defer></script><script src="./cloud-gallery.js?v=a01864f58a04" defer></script><script src="./cloud-upload-transfer.js?v=e07f3fcf9904" defer></script><script src="./cloud-upload-metadata.js?v=7378a5fc6187" defer></script><script src="./cloud-upload.js?v=120f04cfd0b1" defer></script><script src="./screening-media.js?v=91a01ef67bd7" defer></script><script src="./screening-regions.js?v=f8bc7b92b959" defer></script><script src="./screening.js?v=f91c52b0e490" defer></script><link rel="stylesheet" href="./screening.css?v=f7e9a3d107ef" /><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' https://dzpptirhewfbmefsxnft.supabase.co https://raw.githubusercontent.com blob:; connect-src https://dzpptirhewfbmefsxnft.supabase.co https://gpt2web-upload.chatgpt-local-web.workers.dev https://raw.githubusercontent.com; media-src https://dzpptirhewfbmefsxnft.supabase.co https://raw.githubusercontent.com blob:; base-uri 'none'; form-action 'none'; object-src 'none'"></head>
+    <script src="./pages-config.js?v=cf0c94b3d620" defer></script><script src="./pages-transport.js?v=3844fc454c26" defer></script><script src="./gallery.js?v=55bcba2da273" defer></script>
+  <script src="./cloud-git-pack.js?v=31a9fbe79da1" defer></script><script src="./cloud-github-direct.js?v=330f50e0bbd0" defer></script><script src="./cloud-categories.js?v=43665a57bd78" defer></script><script src="./cloud-prompts.js?v=eee819f5b5f2" defer></script><script src="./cloud-gallery.js?v=a01864f58a04" defer></script><script src="./cloud-upload-transfer.js?v=e07f3fcf9904" defer></script><script src="./cloud-upload-metadata.js?v=7378a5fc6187" defer></script><script src="./cloud-upload.js?v=120f04cfd0b1" defer></script><script src="./screening-media.js?v=47f0a50f520d" defer></script><script src="./screening-regions.js?v=f8bc7b92b959" defer></script><script src="./screening.js?v=02188d812897" defer></script><link rel="stylesheet" href="./screening.css?v=1776022743dc" /><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' https://dzpptirhewfbmefsxnft.supabase.co https://raw.githubusercontent.com blob:; connect-src https://dzpptirhewfbmefsxnft.supabase.co https://gpt2web-upload.chatgpt-local-web.workers.dev https://raw.githubusercontent.com; media-src https://dzpptirhewfbmefsxnft.supabase.co https://raw.githubusercontent.com blob:; base-uri 'none'; form-action 'none'; object-src 'none'"></head>
   <body class="cloud-gallery">
     <svg
       class="icon-definitions"
@@ -389,8 +389,19 @@
             checked
           />篩選時預載後續圖片</label
         >
+        <label for="image-prefetch-count">預載後續張數（0–20 張）</label>
+        <input
+          id="image-prefetch-count"
+          type="number"
+          min="0"
+          max="20"
+          step="1"
+          value="10"
+          required
+        />
         <p>
-          看目前圖片時，依序準備後續最多兩張；有檔案大小與記憶體上限，不會下載整批。省流量模式會暫停背景預載；原圖較大時仍需等待首次載入。
+          預設預載後續 10 張，設定為 0
+          即不預載。依序載入並優先保留最近要看的圖片；超出檔案或記憶體上限時會減少預載，省流量模式則暫停背景預載。此設定保存在目前瀏覽器。
         </p>
       </section>
       <section>

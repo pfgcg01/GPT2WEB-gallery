@@ -1,5 +1,6 @@
 /* Shared website/extension transport. Media goes only to the upload Worker. */
 (() => {
+  const cooldowns = new Map();
   const hex = (bytes) =>
     [...new Uint8Array(bytes)]
       .map((b) => b.toString(16).padStart(2, "0"))
@@ -102,9 +103,18 @@
       state = {},
       signal,
       progress = () => {},
+      deferCommit = false,
     } = {},
   ) {
+    signal?.throwIfAborted();
     const origin = workerOrigin(ready.origin);
+    const cooldown = cooldowns.get(origin);
+    if (cooldown?.retryAt > Date.now())
+      throw Object.assign(Error(cooldown.error), {
+        status: 429,
+        code: "github-rate-limited",
+        retryAt: cooldown.retryAt,
+      });
     if (
       globalThis.GPT2WEBGalleryConfig?.uploadOrigin &&
       origin !== globalThis.GPT2WEBGalleryConfig.uploadOrigin
@@ -125,10 +135,43 @@
         credentials: "omit",
       });
       const value = await response.json().catch(() => ({}));
+      if (value.pending)
+        throw Object.assign(
+          Error("已送入合併提交佇列，背景完成後自動登記圖庫。"),
+          {
+            status: 202,
+            pending: true,
+            code: "github-batch-pending",
+            warning: value.warning || "",
+            retryAt: Math.max(Date.now() + 2000, Number(value.retryAt) || 0),
+          },
+        );
+      if (
+        value.code === "github-rate-limited" &&
+        Number(value.retryAt) > Date.now()
+      )
+        cooldowns.set(origin, {
+          error: value.error,
+          retryAt: Number(value.retryAt),
+        });
       if (!response.ok)
         throw Object.assign(
           Error(value.error || "GitHub 上傳中斷，請保留原檔後重試。"),
-          { status: response.status },
+          {
+            status: response.status,
+            code: value.code,
+            ...(value.code === "github-restage-required" &&
+            Array.isArray(value.parts)
+              ? {
+                  parts: value.parts.filter((part) =>
+                    ["original", "preview"].includes(part),
+                  ),
+                }
+              : {}),
+            ...(Number(value.retryAt) > Date.now()
+              ? { retryAt: Number(value.retryAt) }
+              : {}),
+          },
         );
       return value;
     }
@@ -161,14 +204,42 @@
         uploadedBytes: part === "original" ? blob.size : blob.size + file.size,
       });
     }
-    const committed = await call("/commit", "{}");
+    let committed;
+    try {
+      committed = await call(deferCommit ? "/commit?batch=1" : "/commit", "{}");
+    } catch (error) {
+      if (error.code === "github-restage-required" && error.parts?.length) {
+        for (const part of error.parts) delete saved[part];
+        await save({
+          directState: saved,
+          directReceipt: null,
+          directReceiptAt: 0,
+          directBatch: null,
+        });
+        throw Object.assign(
+          Error("正在自動補傳 GitHub 缺少的檔案部分，原檔保留。"),
+          {
+            pending: true,
+            status: 202,
+            code: "github-batch-pending",
+            retryAt: Date.now() + 2000,
+          },
+        );
+      }
+      throw error;
+    }
     if (
       !committed.ok ||
       committed.hash !== ready.hash ||
       typeof committed.receipt !== "string"
     )
       throw Error("GitHub 提交尚未確認，請保留原檔。");
-    await save({ directReceipt: committed.receipt, uploadedBytes: blob.size });
+    await save({
+      directReceipt: committed.receipt,
+      directReceiptAt: Date.now(),
+      directBatch: committed.batch || null,
+      uploadedBytes: blob.size,
+    });
     return committed.receipt;
   }
   globalThis.GPT2WEBGithubDirect = Object.freeze({

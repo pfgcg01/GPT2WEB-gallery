@@ -95,6 +95,7 @@
       start.append(b);
     }
     document.querySelector(".header-actions").prepend(start);
+    initBatchPicker();
     const filters = $("filter-extra");
     for (const [id, label, options] of [
       [
@@ -286,6 +287,145 @@
       if (!document.hidden && pending) void sendPending();
     });
   }
+  const batchSelection = new Map();
+  let batchRows = [],
+    batchTotal = 0,
+    batchEpoch = 0,
+    batchTimer;
+  function initBatchPicker() {
+    const dialog = el(
+      "dialog",
+      undefined,
+      "settings-dialog screening-batch-dialog",
+    );
+    dialog.id = "screening-batch-picker";
+    dialog.setAttribute("aria-labelledby", "screening-batch-title");
+    dialog.innerHTML =
+      '<header class="screening-heading"><h2 id="screening-batch-title">選擇這次初篩的批次</h2><button type="button" class="secondary" id="screening-batch-close">關閉</button></header><p>搜尋並勾選一個或多個批次。只處理已分類、尚未取捨的圖片；收藏與封存結果仍全圖庫共用。</p><label for="screening-batch-search">搜尋批次</label><input id="screening-batch-search" type="search" maxlength="200" placeholder="批次、工作區、裝置或服務商" autocomplete="off"><div class="screening-batch-toolbar"><button type="button" class="secondary" id="screening-batch-select-page">勾選已載入批次</button><button type="button" class="secondary" id="screening-batch-clear">清除勾選</button><span id="screening-batch-selected" role="status"></span></div><div id="screening-batch-selected-list" class="screening-batch-chips"></div><p id="screening-batch-status" role="status"></p><div id="screening-batch-list" class="screening-batch-list" role="group" aria-label="可初篩批次"></div><button type="button" class="secondary" id="screening-batch-more" hidden>載入更多批次</button><footer class="screening-batch-actions"><button type="button" class="primary" id="screening-batch-start" disabled>開始初篩</button><button type="button" class="secondary" id="screening-batch-all">初篩全部批次</button></footer>';
+    document.body.append(dialog);
+    $("screening-batch-close").onclick = () => dialog.close();
+    dialog.addEventListener("close", () => {
+      batchEpoch++;
+      clearTimeout(batchTimer);
+    });
+    $("screening-batch-search").oninput = () => {
+      clearTimeout(batchTimer);
+      batchEpoch++;
+      batchTimer = setTimeout(() => void loadBatches(), 250);
+    };
+    $("screening-batch-more").onclick = () => void loadBatches(true);
+    $("screening-batch-clear").onclick = () => {
+      batchSelection.clear();
+      renderBatchSelection();
+    };
+    $("screening-batch-select-page").onclick = () => {
+      for (const row of batchRows)
+        if (batchSelection.size < 100) batchSelection.set(row.id, row);
+      renderBatchSelection();
+    };
+    $("screening-batch-start").onclick = () => {
+      if (!batchSelection.size) return;
+      const ids = [...batchSelection.keys()];
+      dialog.close();
+      void beginFlow("coarse", ids);
+    };
+    $("screening-batch-all").onclick = () => {
+      dialog.close();
+      void beginFlow("coarse");
+    };
+  }
+  function renderBatchSelection() {
+    const focused = document.activeElement?.closest(
+      "#screening-batch-list input",
+    )?.value;
+    $("screening-batch-selected").textContent =
+      `已選 ${batchSelection.size} 個批次（最多 100 個）`;
+    $("screening-batch-start").disabled = !batchSelection.size;
+    $("screening-batch-start").textContent = batchSelection.size
+      ? `開始初篩 · ${batchSelection.size} 個批次`
+      : "先勾選批次";
+    const chips = $("screening-batch-selected-list");
+    chips.replaceChildren();
+    for (const [id, row] of batchSelection) {
+      const chip = el(
+        "button",
+        `${row.label} ×`,
+        "secondary screening-batch-chip",
+      );
+      chip.type = "button";
+      chip.title = `取消選取：${row.label} · ${row.device || ""}`;
+      chip.onclick = () => {
+        batchSelection.delete(id);
+        renderBatchSelection();
+      };
+      chips.append(chip);
+    }
+    const list = $("screening-batch-list");
+    list.replaceChildren();
+    for (const row of batchRows) {
+      const label = el("label", undefined, "screening-batch-row"),
+        check = el("input");
+      check.type = "checkbox";
+      check.value = row.id;
+      check.checked = batchSelection.has(row.id);
+      check.disabled = !check.checked && batchSelection.size >= 100;
+      check.onchange = () => {
+        if (check.checked && batchSelection.size < 100)
+          batchSelection.set(row.id, row);
+        else batchSelection.delete(row.id);
+        renderBatchSelection();
+      };
+      const text = el("span");
+      text.append(
+        el("strong", row.label),
+        el(
+          "small",
+          [row.workspace, row.device, row.source, `${row.count} 張待初篩`]
+            .filter(Boolean)
+            .join(" · "),
+        ),
+      );
+      label.append(check, text);
+      list.append(label);
+    }
+    if (focused)
+      [...list.querySelectorAll("input")]
+        .find((input) => input.value === focused)
+        ?.focus({ preventScroll: true });
+  }
+  async function loadBatches(more = false) {
+    const ticket = ++batchEpoch,
+      offset = more ? batchRows.length : 0;
+    if (!more) batchRows = [];
+    $("screening-batch-more").disabled = true;
+    $("screening-batch-status").textContent = "正在讀取可初篩批次…";
+    renderBatchSelection();
+    try {
+      const params = new URLSearchParams({
+        search: $("screening-batch-search").value.trim(),
+        offset: String(offset),
+      });
+      const result = await ui().api("/api/screening/batches?" + params);
+      if (ticket !== batchEpoch || !$("screening-batch-picker").open) return;
+      batchRows = more ? [...batchRows, ...result.batches] : result.batches;
+      batchTotal = result.total;
+      $("screening-batch-more").textContent = "載入更多批次";
+      $("screening-batch-status").textContent = batchTotal
+        ? `找到 ${batchTotal} 個批次，已載入 ${batchRows.length} 個。`
+        : "沒有符合搜尋的待初篩批次。";
+      $("screening-batch-more").hidden = batchRows.length >= batchTotal;
+      renderBatchSelection();
+    } catch (error) {
+      if (ticket === batchEpoch) {
+        $("screening-batch-status").textContent =
+          `${error.message} 可重試讀取批次。`;
+        $("screening-batch-more").hidden = false;
+        $("screening-batch-more").textContent = "重試讀取批次";
+      }
+    } finally {
+      if (ticket === batchEpoch) $("screening-batch-more").disabled = false;
+    }
+  }
   async function openSetup(mode) {
     if (locked) return;
     editing = false;
@@ -297,12 +437,26 @@
       return;
     }
     if (sending) return;
+    if (mode === "coarse") {
+      batchSelection.clear();
+      $("screening-batch-search").value = "";
+      $("screening-batch-more").hidden = true;
+      $("screening-batch-picker").showModal();
+      void loadBatches();
+      return;
+    }
+    await beginFlow(mode);
+  }
+  async function beginFlow(mode, batches = []) {
+    if (locked || sending) return;
+    setupMode = mode;
     pending = {
       requestId: crypto.randomUUID(),
       id: crypto.randomUUID(),
       operation: "open",
       flow: true,
       mode,
+      batches,
     };
     writeStore("pending", pending);
     openDialog();
@@ -431,7 +585,12 @@
     if (!force && imageId === key) return;
     imageId = key;
     loaded = false;
-    mediaLoader.setFocus(item, state.upcoming || [], quality);
+    mediaLoader.setFocus(
+      item,
+      state.upcoming || [],
+      quality,
+      ui().getImagePrefetchCount?.() ?? 10,
+    );
     const image = $("screening-image"),
       status = $("screening-image-status");
     image.onload = null;
@@ -482,7 +641,9 @@
         renderButtons();
         if (!preview)
           void mediaLoader.warm(ui().getImageQuality(), {
-            enabled: ui().getImagePrefetch(),
+            enabled:
+              ui().getImagePrefetch() &&
+              (ui().getImagePrefetchCount?.() ?? 10) > 0,
             onProgress(p) {
               if (imageId !== key || !$("screening-dialog").open) return;
               $("screening-prefetch-status").textContent = p.disabled
@@ -561,7 +722,9 @@
     $("screening-dialog").dataset.mode = mode;
     $("screening-scope-label").textContent = editing
       ? "單張收藏圖片"
-      : "全圖庫：主題分類 → 初篩 → 收藏／封存 → 細篩 → 精選";
+      : state?.query?.batches?.length
+        ? `本次選取 ${state.query.batches.length} 個批次 · 收藏與封存結果共用`
+        : "全圖庫：主題分類 → 初篩 → 收藏／封存 → 細篩 → 精選";
     const stats = state?.stats || {},
       remaining = fine ? stats.fineTodo : stats.coarseTodo;
     $("screening-position").textContent = state
@@ -578,7 +741,9 @@
     if (finished) {
       $("screening-finished").querySelector("h3").textContent = remaining
         ? "其餘圖片暫時略過"
-        : "目前待整理圖片已處理完";
+        : state?.query?.batches?.length
+          ? "選取批次的待初篩圖片已處理完"
+          : "目前待整理圖片已處理完";
       $("screening-finished").querySelector("p").textContent = remaining
         ? "略過的圖片仍保持原狀，重新開啟即可再處理。"
         : "已儲存的取捨、標註與精選會保留；新分類或新收藏的圖片會自動加入待處理。";
